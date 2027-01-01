@@ -2,7 +2,7 @@
 
 LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI、willmiao 的 ComfyUI-Lora-Manager 和本机 Magpie。
 
-当前维护版本为 **v1.2.0**。它可以让 Magpie 中的 AI 阅读完整模型说明，判断缺失的触发词和推荐强度信息，并保护 LoRA Manager 原生功能已经保存的信息。
+当前维护版本为 **v1.2.1**。它可以让 Magpie 中的 AI 阅读完整模型说明，判断缺失的触发词和推荐强度信息，并保护 LoRA Manager 原生功能已经保存的信息。
 
 ## 项目内容
 
@@ -11,7 +11,7 @@ LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI�
 - `docs/ROADMAP.md` 后续功能规划
 - `CHANGELOG.md` 版本记录
 
-## v1.2.0 能做什么
+## v1.2.1 能做什么
 
 - 通过 Magpie 调用已配置的 OpenAI 兼容分组
 - 可选联网读取 Civitai 和 Hugging Face 的公开说明
@@ -31,7 +31,7 @@ LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI�
 ## 安装
 
 1. 完全退出 ComfyUI。
-2. 解压 `releases/LoRA-Manager-Magpie-Fill-v1.2.0.zip`。
+2. 解压 `releases/LoRA-Manager-Magpie-Fill-v1.2.1.zip`。
 3. 双击压缩包中的 `Update.cmd`。也可以把 `src/` 内容作为完整安装包使用。
 4. 启动 Magpie 和 ComfyUI，在 LoRA Manager 中刷新页面。
 

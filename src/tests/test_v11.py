@@ -46,6 +46,14 @@ class Extract(unittest.TestCase):
         p,issues,_=f.review({},[('local','Strength: 0.8')],{},allow_fallback=False)
         self.assertNotIn('strength',p)
         self.assertIn('未找到',issues['strength'])
+    def test_civitai_recommendation_wording(self):
+        text='推荐权重 0.5–1.0，建议从 0.8 开始。无需专用触发词。 Recommended weight 0.5–1.0. Start at 0.8. No trigger word required.'
+        answer={'strength':.8,'strength_quote':'推荐权重 0.5–1.0，建议从 0.8 开始',
+                'range':[.5,1.0],'range_quote':'推荐权重 0.5–1.0，建议从 0.8 开始'}
+        plan,issues,_=f.review({'usage_tips':'{}'},[('Civitai 版本 3524188',text)],answer,allow_fallback=False)
+        self.assertEqual(plan['strength']['value'],[.8])
+        self.assertEqual(plan['range']['value'],[.5,1.0])
+        self.assertNotIn('words',plan)
     def test_manual(self):
         old={'usage_tips':'{"strength":0,"clip_strength":0.22}', 'civitai':{'trainedWords':['local']}}
         new={'usage_tips':'{"strength":0.8,"clip_strength":0.9}', 'civitai':{'trainedWords':['server'],'id':7}}

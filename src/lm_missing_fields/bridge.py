@@ -215,7 +215,7 @@ def mount(app,service=None):
         async def start_guard(app):
             guard.enable()
         if not app.on_startup.frozen:app.on_startup.append(start_guard)
-    tag='<script defer src="'+API+'/client.js?v=1.2.0"></script>'
+    tag='<script defer src="'+API+'/client.js?v=1.2.1"></script>'
 
     @web.middleware
     async def alaxee_lm_fill_html(request,handler):

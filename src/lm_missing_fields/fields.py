@@ -226,8 +226,8 @@ def proposal(m, text, answer):
         raw=answer.get(kind)
         values=[num(raw)] if kind=='strength' else list(map(num,raw)) if isinstance(raw,list) else []
         if any(v is None or abs(v)>10 for v in values):continue
-        if not values or read_value(q)!=(kind,values):continue
-        matching=[line for line in snippets(text) if norm(q) in norm(line) and read_value(line)==(kind,values)]
+        if not values or read_value(q,kind)!=(kind,values):continue
+        matching=[line for line in snippets(text) if norm(q) in norm(line) and read_value(line,kind)==(kind,values)]
         if not matching:continue
         q=matching[0]
         t=tips(m).copy()
@@ -266,7 +266,7 @@ def merge(m, approved, fields):
         saved['usage_tips']=t if isinstance(m.get('usage_tips'),dict) else json.dumps(t,ensure_ascii=False,allow_nan=False)
     return saved
 
-HINT=re.compile(WEIGHT.pattern+r'|I (?:usually )?use (?:it |this LoRA )?at|works? best (?:at|between)|recommended (?:value|setting)|建议权重|建议使用|推荐强度|建议值|(?:推荐|建议)(?=\s*[:：]?\s*[\d.])',re.I)
+HINT=re.compile(WEIGHT.pattern+r'|I (?:usually )?use (?:it |this LoRA )?at|works? best (?:at|between)|recommended (?:value|setting)|start(?:s|ed)? (?:at|with)|begin(?:s|ning)? (?:at|with)|use (?:it |this LoRA )?at|建议权重|建议使用|推荐强度|建议值|(?:建议|推荐)\s*(?:从|由)|(?:推荐|建议)(?=\s*[:：]?\s*[\d.])',re.I)
 UNRELATED=re.compile(r'\b(?:CFG|steps?|clip|epochs?|learning rate|denoise|resolution|guidance|opacity|controlnet|sampler|flux\s*\d|loss|rank|alpha|negative prompt|avoid)\b|步数|学习率|重绘|不要|不推荐|不建议|避免|do not|don.t use|not recommended',re.I)
 TOKEN=NUM+r'\s*%?'
 SPAN=re.compile(r'(?<![\d.])('+TOKEN+r')\s*(?:[-~〜至到]|to\b|and\b)\s*('+TOKEN+r')(?!\d|\.\d)',re.I)
@@ -279,28 +279,44 @@ def pct(raw):
     if n is None:return float('nan')
     return n/100 if raw.endswith('%') else n
 
-def read_value(q):
+START_VALUE=re.compile(r'(?:建议|推荐)\s*(?:从|由)|(?:start|begin)\s+(?:at|with)|use\s+(?:it\s+|this\s+lora\s+)?at',re.I)
+
+def read_value(q, expected=None):
     line=norm(q)
     match=HINT.search(line)
     if not match or UNRELATED.search(line):return None
-    # Numeric settings unrelated to an explicit recommendation never qualify.
     body=line[match.end():].strip()
-    if re.search(r'\b(?:training|trained|files?|parameters|rank|checkpoint|bit|kg|MB|GB|hours?|examples?|downloads?)\b|训练|大小|文件',line,re.I):return None
+    if re.search(r'\b(?:training|trained|files?|parameters|rank|bit|kg|MB|GB|hours?|examples?|downloads?)\b|训练|大小|文件',line,re.I):return None
     if not body or not re.search(r'\d',body):
         if not re.search(r'recommended|推荐',line,re.I):return None
         body=line
     pair=SPAN.search(body)
     if pair:
+        if expected=='strength':
+            # A sentence may state both a range and a starting value. When the
+            # AI quotes the whole sentence, use the explicit "start at" value.
+            start=START_VALUE.search(line)
+            if not start:return None
+            single=SINGLE.search(line[start.end():])
+            if not single:return None
+            extra=line[start.end()+single.end():]
+            if re.search(r'\d|[~<>±]|at least|up to|above|below|less than|more than|以上|以下|不超过|最高|最低|[至到]',extra,re.I):return None
+            return ('strength',[pct(single.group())])
         a,b=pair.groups()
-        if ('%' in a)!=('%' in b) or re.search(r'\d',body[:pair.start()]+body[pair.end():]):return None
+        if ('%' in a)!=('%' in b) or re.search(r'\d',body[:pair.start()]+body[pair.end():]):
+            # Permit an adjacent starting-value clause when the requested
+            # result is the range, while still rejecting unrelated numbers.
+            extra=body[:pair.start()]+body[pair.end():]
+            if not (expected=='range' and START_VALUE.search(extra)):
+                return None
         if ' and ' in pair.group(0).lower() and 'between' not in line.lower():return None
         if pct(a)<pct(b):return ('range',[pct(a),pct(b)])
         return None
+    if expected=='range':return None
     single=SINGLE.search(body)
     if not single:return None
     extra=body[:single.start()]+body[single.end():]
-    if re.search(r'\d|[~<>±]|at least|up to|above|below|less than|more than|以上|以下|不超过|起步|最高|最低|[至到]',extra,re.I):
-        return None
+    if re.search(r'\d|[~<>±]|at least|up to|above|below|less than|more than|以上|以下|不超过|起步|最高|最低|[至到]',extra,re.I):return None
     return ('strength',[pct(single.group())])
 
 def compatible(t):
