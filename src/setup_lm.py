@@ -8,8 +8,10 @@ import shutil
 import hashlib
 V11={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': '1b769633f2f8fd5246dc32f922f58aea9b152b71948bbd7a150a1d2c71217f43', 'client.js': '7024b9d5d15393ae147a40b2d5e4af8fa669ba0f8f28eed1107dde8fd004d0d0', 'bridge.py': '1fd693479d5e6b67caea34edab088e0641e8ec65dc6d96c53e1869f37f808ead', 'guard.py': 'e1f252c68e8eedf9d583a674ea9276175ab2375a9a537352a9232676a8d97599', 'online.py': '4304132d499a80624b6195eeae79bde66f303a37614e52ada916d6f62f13e8b4'}
 V10={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': '6bad34a30c8bf3eb58b86ab1efec20f9d69b066a7672c50efd376e593b9af683', 'storage.py': 'ea29b0cfe28239db88136f6b8ca4b10a2bde4d886d9597d27b7458ab9ead38da', 'client.js': '69724cc752c4edaabc931ae610eb842b215ee8164be9975cd92016cd2acda3ff', 'bridge.py': '05d6374d28a5ec1fee1abff98816ef56eebb2788fab53502e2e401ac121e91de'}
+V111={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': 'ef199e1ce02bc063a7e1e8a06df5ea33a106659662d8d4e7918a617cd80b3f92', 'client.js': '41c811b2da7389731d1d77c4e96e545abd06753477502c29a6088ad7850c6cca', 'bridge.py': 'bdaf8da0a5320f0c2eb0246616846f6ff840f34baf3156457c660a17dc0daced', 'guard.py': '1fdee26f7cf04cb0dc3e41e479eb46b54885243adb451114a026305b88e51fc1', 'online.py': '27e0fa77f165213b9b38ce414a959de6fbed668e2a57c6159823bdce882e3d2b'}
 V12={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': '8a7eab47725379ad5394bec0d2ee828851be0cdd3ed1b778d425807ca3ce01f0', 'client.js': 'ec502ed1df0b820fbdf46c43e1bd661673e522dbb41efb22e73b2025cd6e8848', 'bridge.py': '3fb366f2fcf4b0b71abf2f02d3bba54da3d25db3e037cc2b660601f29f12f5a4', 'guard.py': '1fdee26f7cf04cb0dc3e41e479eb46b54885243adb451114a026305b88e51fc1', 'online.py': 'f6f6b39cdc7a8d61fcbee4f7fb546ca0a3c44238c2f3157abef781a6b7769092'}
 V13={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': '137d8db540517cda79820ce5dd275d772bad9c217bffe61a1c7aee559c869d1a', 'client.js': '1b693e412d5f7dc1783c843bfa60d09ead54fe2006cde62a5343a37ca3a66d9b', 'bridge.py': '90d14f676f864491339ba6ab3ce511d6829cb5d291be68259ff075729a651547', 'guard.py': '1fdee26f7cf04cb0dc3e41e479eb46b54885243adb451114a026305b88e51fc1', 'online.py': '9d8361e6a369fecaabfca218cc7d69e53f13e0949517b3a05737d57876263db0'}
+V15={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': '137d8db540517cda79820ce5dd275d772bad9c217bffe61a1c7aee559c869d1a', 'client.js': 'efd1a9738e0e1ac27aa2f40b19df3356079d6a86d6ed8382ab5071ed24584750', 'bridge.py': '920b8641d8fa50c147cbdd8b275a0f16711f647e85401ae0059e49946a2ee482', 'guard.py': '1fdee26f7cf04cb0dc3e41e479eb46b54885243adb451114a026305b88e51fc1', 'online.py': 'c7c04e4b4ecb53635eed6c44a7c5076f59c5ccc36de42bb368605ddf3a739e6c'}
 V14={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': '137d8db540517cda79820ce5dd275d772bad9c217bffe61a1c7aee559c869d1a', 'client.js': '3d1a4dc9a1f6a7f96b1cb87cba9fe3dee6afa9ee6bf5f1baeae8e7b8c340e671', 'bridge.py': 'c64eccd52430056d7996965ceb8c5165aac2c64d12b3592044a2d2b22781b0f8', 'guard.py': '1fdee26f7cf04cb0dc3e41e479eb46b54885243adb451114a026305b88e51fc1', 'online.py': '0b47f1c554dbba4c1487d8f810c623b68ff5e72fdcc0deb49fb2be06e7be7a14'}
 
 NAME='lm_missing_fields'
@@ -56,12 +58,12 @@ def main(path,uninstall=False):
             print('已安装同版本，未改动。')
             return
         present={p.name for p in dest.iterdir()}-{'__pycache__'}
-        for version,known in [('v1.4',V14),('v1.3',V13),('v1.2',V12),('v1.1',V11),('v1.0',V10)]:
+        for version,known in [('v1.5',V15),('v1.4',V14),('v1.3',V13),('v1.2',V12),('v1.1.1',V111),('v1.1',V11),('v1.0',V10)]:
             if present==set(known) and all((dest/f).is_file() and hashlib.sha256((dest/f).read_bytes()).hexdigest()==sig for f,sig in known.items()):
                 upgrade=version
                 break
         if not upgrade:
-            raise ValueError('现有扩展与发布的 v1.0、v1.1、v1.2、v1.3 和 v1.4 均不匹配，已保留原目录。请手动核对。')
+            raise ValueError('现有扩展与发布的 v1.0、v1.1、v1.1.1、v1.2、v1.3、v1.4 和 v1.5 均不匹配，已保留原目录。请手动核对。')
     candidates=[p for p in nodes.iterdir() if p.is_dir() and not p.name.endswith('.disabled')
                 and (p/'py'/'lora_manager.py').is_file() and (p/'py'/'services'/'llm_service.py').is_file()]
     if len(candidates)!=1:
@@ -92,7 +94,7 @@ def main(path,uninstall=False):
     finally:
         if stage.exists():
             shutil.rmtree(stage)
-    print('v1.1.4 安装完成',dest)
+    print('v1.1.5 安装完成',dest)
     print('请完全退出并重启 ComfyUI，打开 http://127.0.0.1:8188/loras 后按 Ctrl+F5。')
     print('备用入口 http://127.0.0.1:8188/api/lm-fill/panel')
 
