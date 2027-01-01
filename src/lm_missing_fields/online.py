@@ -158,7 +158,7 @@ async def read(settings,url):
     if host not in ('civitai.red','huggingface.co'):raise Refuse('来源不支持')
     if COOLDOWN.get(host,0)>time.monotonic():raise Refuse('请求限流，稍后再试')
     key=settings.get('civitai_api_key' if host=='civitai.red' else 'huggingface_api_key')
-    headers={'User-Agent':'LM-Fill/1.3.1','Accept':'application/json, text/plain'}
+    headers={'User-Agent':'LM-Fill/1.3.2','Accept':'application/json, text/plain'}
     if key and str(key).strip()!='your_civitai_api_key_here':
         headers['Authorization']='Bearer '+str(key).strip()
     opts={}
