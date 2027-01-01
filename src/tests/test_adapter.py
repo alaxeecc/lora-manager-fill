@@ -61,5 +61,30 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(req),{'need','description'})
         self.assertEqual(req['description'],'Trigger: Something\nmore\n\nWeight: 0.5 ~ 1.0')
 
+    def test_confirmed_empty_fields_are_not_repeated(self):
+        with tempfile.TemporaryDirectory() as root:
+            root=Path(root).resolve()
+            folder=root/'loras'; folder.mkdir()
+            model=folder/'sample.safetensors'; model.write_bytes(b'dummy')
+            sidecar=root/'meta'/'sample.metadata.json'; sidecar.parent.mkdir()
+            sidecar.write_text(json.dumps({'modelDescription':'A style with no author settings.'}),encoding='utf8')
+            manager=SimpleNamespace(sidecar=lambda _:sidecar)
+            with patch.object(st,'backup_root',lambda:root/'backup'):
+                rows,indexed=st.library_rows(manager,[folder],[str(model)])
+                self.assertEqual(set(rows[0]['need']),{'words','strength','range'})
+                raw,m=st.load_meta(sidecar)
+                st.mark_no_data(sidecar,raw,m,['words','strength'])
+                rows,indexed=st.library_rows(manager,[folder],[str(model)])
+                self.assertEqual(rows[0]['need'],['range'])
+                self.assertIn('已检查',rows[0]['status'])
+                raw,m=st.load_meta(sidecar)
+                st.mark_no_data(sidecar,raw,m,['range'])
+                rows,indexed=st.library_rows(manager,[folder],[str(model)])
+                self.assertEqual(rows[0]['need'],[])
+                self.assertIn('未发现可补全内容',rows[0]['status'])
+                sidecar.write_text(json.dumps({'modelDescription':'A changed description.'}),encoding='utf8')
+                rows,indexed=st.library_rows(manager,[folder],[str(model)])
+                self.assertEqual(set(rows[0]['need']),{'words','strength','range'})
+
 if __name__ == '__main__':
     unittest.main()
