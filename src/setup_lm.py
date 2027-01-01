@@ -1,0 +1,106 @@
+"""Installer for the portable Windows build. Only ever creates/moves our own folder."""
+from pathlib import Path
+from datetime import datetime
+import sys
+import os
+import tempfile
+import shutil
+import hashlib
+V11={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': 'ae6275b9784b6477a5947ddfc6288d87b09a676030970f4e7b0096e0b5b70ce3', 'storage.py': '1b769633f2f8fd5246dc32f922f58aea9b152b71948bbd7a150a1d2c71217f43', 'client.js': '7024b9d5d15393ae147a40b2d5e4af8fa669ba0f8f28eed1107dde8fd004d0d0', 'bridge.py': '1fd693479d5e6b67caea34edab088e0641e8ec65dc6d96c53e1869f37f808ead', 'guard.py': 'e1f252c68e8eedf9d583a674ea9276175ab2375a9a537352a9232676a8d97599', 'online.py': '4304132d499a80624b6195eeae79bde66f303a37614e52ada916d6f62f13e8b4'}
+V10={'__init__.py': 'b7f13cb18ea30d83ebbbe3e4c1a1136ffee3e86c21850f0d9ea73eff3c428ec3', 'fields.py': '6bad34a30c8bf3eb58b86ab1efec20f9d69b066a7672c50efd376e593b9af683', 'storage.py': 'ea29b0cfe28239db88136f6b8ca4b10a2bde4d886d9597d27b7458ab9ead38da', 'client.js': '69724cc752c4edaabc931ae610eb842b215ee8164be9975cd92016cd2acda3ff', 'bridge.py': '05d6374d28a5ec1fee1abff98816ef56eebb2788fab53502e2e401ac121e91de'}
+
+NAME='lm_missing_fields'
+FILES=('__init__.py','fields.py','storage.py','client.js','bridge.py','guard.py','online.py')
+SOURCE=Path(__file__).resolve().parent / NAME
+DEFAULT=Path(r'D:\AData\ComfyUI_windows_portable\ComfyUI')
+
+
+def locate(path):
+    path=Path(path)
+    for p in (path,path/'ComfyUI',path.parent if path.name=='custom_nodes' else path):
+        if (p/'custom_nodes').is_dir() and (p/'main.py').is_file():
+            return p.resolve()
+    return None
+
+
+def main(path,uninstall=False):
+    home=locate(path)
+    if not home:
+        raise ValueError('找不到 ComfyUI 的 main.py 和 custom_nodes。')
+    nodes=home/'custom_nodes'
+    dest=nodes/NAME
+    if dest.is_symlink() or getattr(dest,'is_junction',lambda:False)():
+        raise ValueError('目标为链接目录，未做改动。')
+    if dest.exists() and (not dest.is_dir() or any(p.is_symlink() or getattr(p,'is_junction',lambda:False)() for p in dest.iterdir())):
+        raise ValueError('扩展目录异常，已停止。')
+    if uninstall:
+        if not dest.is_dir():
+            print('扩展尚未安装。')
+            return
+        if not all((dest/f).is_file() for f in V10) or 'alaxee_lm_fill_html' not in (dest/'bridge.py').read_text('utf8'):
+            raise ValueError('未能确认目标是本扩展。为保护原文件，已停止。')
+        stash=home/'lm_fill_disabled'/datetime.now().strftime('%Y%m%d-%H%M%S-%f')
+        stash.mkdir(parents=True,exist_ok=False)
+        dest.rename(stash/NAME)
+        print('已移出插件目录，文件保存在',stash)
+        print('重新启动 ComfyUI 后生效。不会删除备份或更改 LoRA。')
+        return
+    if not all((SOURCE/f).is_file() for f in FILES):
+        raise ValueError('请先完整解压 ZIP，再运行 Install.cmd。')
+    upgrade=False
+    if dest.exists():
+        if all((dest/f).is_file() and (SOURCE/f).read_bytes()==(dest/f).read_bytes() for f in FILES):
+            print('已安装同版本，未改动。')
+            return
+        present={p.name for p in dest.iterdir()}-{'__pycache__'}
+        for version,known in [('v1.1',V11),('v1.0',V10)]:
+            if present==set(known) and all((dest/f).is_file() and hashlib.sha256((dest/f).read_bytes()).hexdigest()==sig for f,sig in known.items()):
+                upgrade=version
+                break
+        if not upgrade:
+            raise ValueError('现有扩展与发布的 v1.0 和 v1.1 均不匹配，已保留原目录。请手动核对。')
+    candidates=[p for p in nodes.iterdir() if p.is_dir() and not p.name.endswith('.disabled')
+                and (p/'py'/'lora_manager.py').is_file() and (p/'py'/'services'/'llm_service.py').is_file()]
+    if len(candidates)!=1:
+        raise ValueError('此 ComfyUI 里未找到唯一的 LoRA Manager（含 AI 功能），请检查插件目录。')
+    print('已找到 LoRA Manager',candidates[0])
+    stage=Path(tempfile.mkdtemp(prefix='.lm_fill_stage_',dir=home))
+    try:
+        for f in FILES:
+            p=SOURCE/f
+            if f.endswith('.py'):
+                compile(p.read_bytes(),str(p),'exec')
+            shutil.copy2(p,stage/f)
+            if p.read_bytes()!=(stage/f).read_bytes():
+                raise IOError('复制校验失败')
+        old=None
+        if upgrade:
+            stash=home/'lm_fill_disabled'/datetime.now().strftime(upgrade+'-%Y%m%d-%H%M%S-%f')
+            stash.mkdir(parents=True,exist_ok=False)
+            old=stash/NAME
+            dest.rename(old)
+            print(upgrade+' 整体保存在',old)
+        try:
+            if dest.exists():raise FileExistsError(dest)
+            stage.rename(dest)
+        except BaseException:
+            if old and not dest.exists():old.rename(dest)
+            raise
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage)
+    print('v1.1.1 安装完成',dest)
+    print('请完全退出并重启 ComfyUI，打开 http://127.0.0.1:8188/loras 后按 Ctrl+F5。')
+    print('备用入口 http://127.0.0.1:8188/api/lm-fill/panel')
+
+
+if __name__=='__main__':
+    try:
+        base=locate(os.environ.get('COMFY_HOME') or DEFAULT)
+        if not base:
+            base=input('请输入 ComfyUI 文件夹路径，再按回车：').strip().strip('"')
+        main(base,'--uninstall' in sys.argv)
+    except Exception as exc:
+        print('未完成，',exc)
+        sys.exit(1)
+
