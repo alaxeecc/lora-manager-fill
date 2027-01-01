@@ -93,9 +93,9 @@ DEFAULTS=('strength','weight','lora_strength','model_strength','recommended_stre
 LOW, HIGH = 'strength_min', 'strength_max'
 NUM = r'[+-]?(?:\d+(?:\.\d+)?|\.\d+)'
 INTERVAL = re.compile(r'(?<![\d.])('+NUM+r')\s*(?:[-‐‑‒–—~～〜至到]|to\b)\s*('+NUM+r')(?!\d|\.\d)', re.I)
-WORD = re.compile(r'触发|觸發|激活词|关键词|喚起|トリガー|trigger|activation|magic word|use (?:the )?(?:word|token)|keyword|提示词',re.I)
+WORD = re.compile(r'触发|觸發|激活词|激活字|训练词|訓練詞|关键词|喚起|トリガー|trained\s*(?:words?|tokens?)|activation\s*(?:words?|tokens?)|trigger\s*(?:words?|tokens?)|trigger|activation|magic word|use (?:the )?(?:word|token)|keyword|提示词',re.I)
 WEIGHT = re.compile(r'权重|權重|强度|強度|强弱|推荐值|推荐使用|weight|strength|multiplier|lora scale|suggested range|推奨値|重み',re.I)
-NO_WORD = re.compile(r'(?:无需|不需|不需要|没有|不用|无须|無需|无|無).{0,10}(?:触发|觸發|激活词)|(?:触发词|觸發詞)\s*[:：]?\s*(?:无|無|不需要|无需|没有|不适用)|(?:no|without|doesn.t (?:need|require)|does not (?:need|require))\s+(?:\w+\s+){0,3}trigger|trigger\s*(?:words?|tokens?)?\s*[:：]?\s*(?:none\b|n/a|(?:is |are )?not (?:needed|required))', re.I)
+NO_WORD = re.compile(r'(?:无需|不需|不需要|不用|无须|無需|不必)\s*(?:专用|特定)?\s*(?:触发词|觸發詞|激活词|激活字)|没有\s*(?:任何|专用|特定)?\s*(?:触发词|觸發詞|激活词)(?!限制|要求|约束)|(?:无|無)\s*(?:专用|特定)?\s*(?:触发词|觸發詞|激活词)|(?:触发词|觸發詞|激活词)\s*[:：]?\s*(?:无|無|不需要|无需|没有|不适用)(?!限制|要求|约束)|(?:no|without|doesn.t (?:need|require)|does not (?:need|require))\s+(?:\w+\s+){0,3}trigger|trigger\s*(?:words?|tokens?)?\s*(?:are\s+)?[:：]?\s*(?:none\b|n/a|(?:is |are )?not (?:needed|required))', re.I)
 
 
 def num(v):
@@ -353,7 +353,9 @@ def review(m, sources, answer, allow_fallback=True):
     A successful AI response is authoritative. The local pattern extractor is
     only a fallback when Magpie could not be reached.
     """
-    all_text='\n'.join(t for _,t in sources)
+    if not isinstance(answer,dict):
+        answer={}
+    all_text='\n'.join(t for _,t in sources if isinstance(t,str))
     needs=missing(m,all_text)
     result={}
     issues={}
@@ -374,13 +376,16 @@ def review(m, sources, answer, allow_fallback=True):
         if isinstance(variants,list):
             for item in variants[:12]:
                 if isinstance(item,dict):collect(item,True)
+        for line in list(snippets(text))[:100]:
+            # Evidence is useful even after a successful AI response. The
+            # fallback extractor remains disabled in that case.
+            if len(evidence)<6:evidence.append(label+' · '+line)
+            if not allow_fallback:continue
+            found=read_value(line)
+            if not found:continue
+            k,values=found
+            collect({k:values if k=='range' else values[0],k+'_quote':line},proof_text=line)
         if allow_fallback:
-            for line in list(snippets(text))[:100]:
-                found=read_value(line)
-                if len(evidence)<6:evidence.append(label+' · '+line)
-                if not found:continue
-                k,values=found
-                collect({k:values if k=='range' else values[0],k+'_quote':line},proof_text=line)
             for line in text.splitlines()[:1500]:
                 word=re.fullmatch(r'(?:trigger(?: words?| tokens?)?|activation (?:words?|tokens?)|触发词|激活词)\s*[:：]\s*(.+)',line,re.I)
                 if word and 0<len(line)<450:

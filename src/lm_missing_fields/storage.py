@@ -138,8 +138,30 @@ class Manager:
         scanner=await self.registry.get_lora_scanner()
         data=await scanner.get_cached_data()
         roots=[Path(p).resolve() for p in scanner.get_model_roots() if p]
-        return scanner,roots,[str(e['file_path']) for e in list(data.raw_data)
-                              if isinstance(e,dict) and e.get('file_path')]
+        raw=getattr(data,'raw_data',None)
+        if raw is None:
+            raw=getattr(data,'models',None)
+        if raw is None and isinstance(data,dict):
+            raw=data.get('raw_data',data.get('models',data))
+        if raw is None and isinstance(data,(list,tuple)):
+            raw=data
+        paths=[]
+        if isinstance(raw,dict):
+            entries=raw.items()
+        else:
+            entries=((None,entry) for entry in (raw or ()))
+        for cache_key,entry in entries:
+            if isinstance(entry,dict):
+                value=(entry.get('file_path') or entry.get('filepath') or entry.get('filePath')
+                       or entry.get('model_path') or entry.get('path'))
+            else:
+                value=next((getattr(entry,k,None) for k in
+                            ('file_path','filepath','filePath','model_path','path')),None)
+            if not value and isinstance(cache_key,str) and cache_key.lower().endswith(('.safetensors','.ckpt','.pt')):
+                value=cache_key
+            if value:
+                paths.append(str(value))
+        return scanner,roots,paths
 
     def sidecar(self,model):
         resolver=getattr(self.side,'get_metadata_path',None) or getattr(self.mm,'get_metadata_path',None)
@@ -234,8 +256,8 @@ def library_rows(manager,roots,models):
                 indexed[ident]=(model,file,digest(raw))
         except Refuse as e:
             row['status']=str(e)
-        except Exception:
-            row['status']='读取失败，已跳过'
+        except Exception as exc:
+            row['status']='读取失败（'+type(exc).__name__+'），已跳过'
         rows.append(row)
     return rows,indexed
 

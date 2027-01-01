@@ -22,6 +22,26 @@ LOCAL={'localhost','127.0.0.1','::1'}
 logger=logging.getLogger('lm-fill')
 
 
+def message_text(value):
+    """Normalize OpenAI-compatible message content into plain text.
+
+    Magpie normally returns a string, while some compatible gateways return
+    an array of text blocks. Supporting both avoids treating a valid answer as
+    a malformed JSON response.
+    """
+    if isinstance(value,str):
+        return value
+    if isinstance(value,list):
+        parts=[]
+        for block in value:
+            if isinstance(block,str):
+                parts.append(block)
+            elif isinstance(block,dict) and isinstance(block.get('text'),str):
+                parts.append(block['text'])
+        return ''.join(parts) if parts else None
+    return None
+
+
 def config(manager):
     s=manager.settings
     base=str(s.get('llm_api_base','')).strip().rstrip('/')
@@ -46,7 +66,10 @@ async def magpie(group,key,data):
                 if resp.status!=200:
                     raise Refuse(f'Magpie HTTP {resp.status}，已跳过')
                 result=await resp.json(content_type=None)
-        content=result['choices'][0]['message']['content'].strip()
+        content=message_text(result['choices'][0]['message']['content'])
+        if not isinstance(content,str):
+            raise ValueError
+        content=content.strip()
         content=re.sub(r'^<think>.*?</think>\s*','',content,flags=re.S)
         content=re.sub(r'\A\x60{3}(?:json)?\s*|\s*\x60{3}\Z','',content,flags=re.I)
         obj=parse(content)
@@ -215,7 +238,7 @@ def mount(app,service=None):
         async def start_guard(app):
             guard.enable()
         if not app.on_startup.frozen:app.on_startup.append(start_guard)
-    tag='<script defer src="'+API+'/client.js?v=1.2.1"></script>'
+    tag='<script defer src="'+API+'/client.js?v=1.3.0"></script>'
 
     @web.middleware
     async def alaxee_lm_fill_html(request,handler):
