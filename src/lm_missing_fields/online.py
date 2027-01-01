@@ -8,41 +8,143 @@ CV='https://civitai.red/api/v1'
 HF='https://huggingface.co'
 LIMIT=8*1024*1024
 COOLDOWN={}
+CIVITAI_HOSTS={'civitai.com','www.civitai.com','civitai.red','www.civitai.red'}
+CIVITAI_URL=re.compile(r"https://(?:www\.)?civitai\.(?:com|red)(?:/[^\s<>\"']*)?",re.I)
 
 def positive(n):
     return str(n) if re.fullmatch('[1-9][0-9]{0,15}',str(n)) else ''
 
-def refs(m):
-    c=obj(m.get('civitai'))
-    version=positive(c.get('id') or m.get('civitai_version_id') or m.get('modelVersionId'))
-    model=positive(c.get('modelId') or obj(c.get('model')).get('id'))
-    sha=str(m.get('sha256') or '').lower()
-    if not re.fullmatch('[0-9a-f]{64}',sha) or len(set(sha))==1:sha=''
-    repo=''
-    for key in ('source_url','hf_url','civitai_url'):
-        try:u=urlsplit(str(m.get(key) or ''))
+
+def _walk(value,key=''):
+    if isinstance(value,dict):
+        for k,v in value.items():
+            name=str(k)
+            yield name,v
+            yield from _walk(v,name)
+    elif isinstance(value,list):
+        for v in value:
+            yield key,v
+            yield from _walk(v,key)
+    elif isinstance(value,str) and len(value)<=1024*1024 and value.lstrip().startswith(('{','[')):
+        # Some manager versions store a complete metadata object as a JSON string.
+        try:nested=json.loads(value)
+        except (TypeError,ValueError,RecursionError):return
+        yield from _walk(nested,key)
+
+
+def _civitai_candidates(value):
+    raw=str(value or '').strip()
+    if not raw:return
+    yield raw
+    for match in CIVITAI_URL.findall(raw):
+        yield match.rstrip(".,;:!?)]}'，。；：！？）】")
+
+
+def _civitai_ids(value):
+    """Extract model/version IDs from supported Civitai page and API URLs."""
+    for candidate in _civitai_candidates(value):
+        try:u=urlsplit(candidate)
         except ValueError:continue
-        if u.scheme!='https':continue
-        parts=u.path.strip('/').split('/')
-        if u.hostname in ('huggingface.co','www.huggingface.co','hf.co') and len(parts)>=2:
-            if all(re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,95}',p) and '..' not in p for p in parts[:2]) and parts[0] not in ('datasets','spaces','api'):
-                repo=repo or '/'.join(parts[:2])
-        elif u.hostname in ('civitai.com','civitai.red','www.civitai.com','www.civitai.red') and parts[0]=='models' and len(parts)>1:
-            model=model or positive(parts[1])
-            version=version or positive(parse_qs(u.query).get('modelVersionId',[''])[0])
+        if u.scheme!='https' or u.hostname not in CIVITAI_HOSTS:continue
+        parts=[p for p in u.path.strip('/').split('/') if p]
+        lower=[p.lower() for p in parts]
+        model=version=''
+        if len(parts)>=2 and lower[0]=='models':model=positive(parts[1])
+        for i,p in enumerate(lower[:-1]):
+            if p in ('model-versions','modelversion','versions'):
+                version=positive(parts[i+1]);break
+        query=parse_qs(u.query)
+        for key in ('modelVersionId','model_version_id','versionId','version_id'):
+            if not version:version=positive(query.get(key,[''])[0])
+        for key in ('modelId','model_id'):
+            if not model:model=positive(query.get(key,[''])[0])
+        if version or model:return version,model
+    return '', ''
+
+
+def _hf_repo(value):
+    try:u=urlsplit(str(value).strip())
+    except ValueError:return ''
+    if u.scheme!='https' or u.hostname not in ('huggingface.co','www.huggingface.co','hf.co'):return ''
+    parts=u.path.strip('/').split('/')
+    if len(parts)>=2 and all(re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,95}',p) and '..' not in p for p in parts[:2]) and parts[0] not in ('datasets','spaces','api'):
+        return '/'.join(parts[:2])
+    return ''
+
+
+def _first_id(containers,keys):
+    for container in containers:
+        if not isinstance(container,dict):continue
+        values={str(k).lower():v for k,v in container.items()}
+        for key in keys:
+            value=positive(values.get(key.lower()))
+            if value:return value
+    return ''
+
+
+def _metadata_obj(value):
+    if isinstance(value,dict):return value
+    if isinstance(value,str) and value.lstrip().startswith('{'):
+        try:value=json.loads(value)
+        except (TypeError,ValueError,RecursionError):return {}
+    return value if isinstance(value,dict) else {}
+
+
+def _field(container,key,default=None):
+    if not isinstance(container,dict):return default
+    if key in container:return container[key]
+    wanted=key.lower()
+    for name,value in container.items():
+        if str(name).lower()==wanted:return value
+    return default
+
+
+def _valid_sha(value):
+    value=str(value or '').lower()
+    return value if re.fullmatch('[0-9a-f]{64}',value) and len(set(value))!=1 else ''
+
+
+def refs(m):
+    m=_metadata_obj(m)
+    c=_metadata_obj(_field(m,'civitai'))
+    cm=_metadata_obj(_field(c,'model'))
+    containers=(m,c,cm,_metadata_obj(_field(m,'metadata')),_metadata_obj(_field(m,'user_metadata')))
+    version=_first_id(containers,('modelVersionId','model_version_id','versionId','version_id','civitai_version_id'))
+    version=version or positive(_field(c,'id'))
+    model=_first_id(containers,('modelId','model_id','civitai_model_id'))
+    model=model or positive(_field(cm,'id'))
+    sha='';repo='';civitai_urls=[]
+    for key,value in _walk(m):
+        if not isinstance(value,str):continue
+        v,mid=_civitai_ids(value)
+        if v or mid:
+            priority=2 if 'civitai' in key.lower() else 1
+            civitai_urls.append((bool(v),bool(mid),priority,v,mid))
+        repo=repo or _hf_repo(value)
+        if not sha and key.lower() in ('sha256','sha_256','file_sha256','hash_sha256'):
+            sha=_valid_sha(value)
+    if civitai_urls:
+        _,_,_,url_version,url_model=max(civitai_urls)
+        version=url_version or version
+        model=url_model or model
+    if not sha:
+        for key,value in _walk(m):
+            if key.lower() in ('sha256','sha_256','file_sha256','hash_sha256'):
+                sha=_valid_sha(value)
+                if sha:break
     return version,model,sha,repo
 
 def source(m):
     v,mid,sha,hf=refs(m)
     if hf and not v and not mid:return 'Hugging Face'
-    return 'Civitai' if (v or sha) else ('Hugging Face' if hf else '')
+    return 'Civitai' if (v or mid or sha) else ('Hugging Face' if hf else '')
 
 async def read(settings,url):
     host=urlsplit(url).hostname
     if host not in ('civitai.red','huggingface.co'):raise Refuse('来源不支持')
     if COOLDOWN.get(host,0)>time.monotonic():raise Refuse('请求限流，稍后再试')
     key=settings.get('civitai_api_key' if host=='civitai.red' else 'huggingface_api_key')
-    headers={'User-Agent':'LM-Fill/1.1.3','Accept':'application/json, text/plain'}
+    headers={'User-Agent':'LM-Fill/1.1.4','Accept':'application/json, text/plain'}
     if key and str(key).strip()!='your_civitai_api_key_here':
         headers['Authorization']='Bearer '+str(key).strip()
     opts={}
@@ -88,6 +190,13 @@ async def supplement(settings,m,fetch=read):
             doc=await fetch(settings,HF+'/'+hf+'/raw/main/README.md')
             add('HF '+hf,doc)
         elif site:
+            if not v and not sha:
+                if not mid:raise Refuse('缺少 Civitai 模型 ID')
+                base=json.loads(await fetch(settings,CV+'/models/'+mid))
+                root=positive(base.get('id'))
+                if root!=mid:raise Refuse('模型 ID 不一致')
+                add('Civitai 模型 '+root,base.get('description'))
+                return parts,site+(' 已读取' if parts else ' 没有可用说明')
             data=json.loads(await fetch(settings,CV+'/model-versions/'+(v if v else 'by-hash/'+sha)))
             vid=positive(data.get('id'))
             root=positive(data.get('modelId'))

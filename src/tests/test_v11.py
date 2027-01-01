@@ -52,6 +52,37 @@ class Extract(unittest.TestCase):
         self.assertEqual(guard.protect({'usage_tips':'{'},new)['usage_tips'],'{')
 
 class Net(unittest.IsolatedAsyncioTestCase):
+    def test_civitai_reference_variants(self):
+        expected=('3524188','3088251','','')
+        variants=[
+            {'source_url':'https://civitai.red/models/3088251?modelVersionId=3524188'},
+            {'civitai_url':'https://civitai.com/models/3088251?modelVersionId=3524188'},
+            {'civitai':{'url':'https://civitai.red/models/3088251?modelVersionId=3524188'}},
+            {'civitai':{'modelVersionId':3524188,'modelId':3088251}},
+            {'civitai':{'version_id':'3524188','model_id':'3088251'}},
+            {'metadata':json.dumps({'pageUrl':'See https://civitai.red/models/3088251?modelVersionId=3524188.'})},
+            {'CIVITAI':{'MODELVERSIONID':'3524188','MODELID':'3088251'}},
+        ]
+        for metadata in variants:
+            self.assertEqual(online.refs(metadata),expected,metadata)
+            self.assertEqual(online.source(metadata),'Civitai')
+
+    async def test_civitai_page_url_uses_version_endpoint(self):
+        fake=AsyncMock(side_effect=[
+            json.dumps(dict(id=3524188,modelId=3088251,description='Weight: 0.5-1.0')),
+            json.dumps(dict(id=3088251,description='Asian body')),
+        ])
+        sources,msg=await online.supplement({}, {'civitai':{'url':'https://civitai.red/models/3088251?modelVersionId=3524188'}}, fake)
+        self.assertTrue(sources)
+        self.assertIn('已读取',msg)
+        self.assertEqual(fake.await_args_list[0].args[1],online.CV+'/model-versions/3524188')
+
+    async def test_civitai_model_only_uses_model_endpoint(self):
+        fake=AsyncMock(return_value=json.dumps(dict(id=3088251,description='Weight: 0.5-1.0')))
+        sources,msg=await online.supplement({}, {'civitai':{'modelId':3088251}}, fake)
+        self.assertTrue(sources)
+        self.assertEqual(fake.await_args.args[1],online.CV+'/models/3088251')
+
     async def test_id(self):
         fake=AsyncMock(side_effect=[json.dumps(dict(id=7,modelId=3,trainedWords=['SPECIAL'])),json.dumps(dict(id=3,description='<b>Strength: 0.75</b>'))])
         sources,msg=await online.supplement({},dict(civitai={'id':7}),fake)
