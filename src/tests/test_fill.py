@@ -81,11 +81,15 @@ class FieldTests(unittest.TestCase):
             addon=home/'custom_nodes'/setup_lm.NAME
             self.assertTrue((addon/'client.js').exists())
             (addon/'fields.py').write_text('# local edits')
-            with self.assertRaises(ValueError):setup_lm.main(home)
+            setup_lm.main(home)
+            self.assertNotEqual((addon/'fields.py').read_text(),'# local edits')
+            manual=list((home/'lm_fill_disabled').glob('manual-*/lm_missing_fields/fields.py'))
+            self.assertEqual(len(manual),1)
+            self.assertEqual(manual[0].read_text(),'# local edits')
             setup_lm.main(home,True)
             self.assertFalse(addon.exists())
             self.assertEqual((lm/'lora_manager.py').read_text(),'#existing')
-            self.assertEqual(next((home/'lm_fill_disabled').rglob('fields.py')).read_text(),'# local edits')
+            self.assertIn('# local edits',[p.read_text() for p in (home/'lm_fill_disabled').rglob('fields.py')])
 
 
 class Library:
