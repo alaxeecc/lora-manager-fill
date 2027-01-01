@@ -47,7 +47,7 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
 
     def test_negative_control(self):
         for text in ('无需触发词', 'No trigger words needed', 'Trigger word: None'):
-            self.assertNotIn('words',f.missing({},text))
+            self.assertIn('words',f.missing({},text))
         self.assertNotIn('range',f.missing({'usage_tips':'{"strength_min":0,"strength_max":1}'},''))
         text='LoRA strength: 0.55-0.8, CLIP 0.8-1.0'
         self.assertEqual(f.proposal({},text,dict(range=[.55,.8],range_quote=text)),{})
@@ -69,22 +69,34 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
             sidecar=root/'meta'/'sample.metadata.json'; sidecar.parent.mkdir()
             sidecar.write_text(json.dumps({'modelDescription':'A style with no author settings.'}),encoding='utf8')
             manager=SimpleNamespace(sidecar=lambda _:sidecar)
-            with patch.object(st,'backup_root',lambda:root/'backup'):
+            with patch.object(st,'backup_root',lambda:root/'backup'), patch.object(st,'comfy_root',lambda:root):
                 rows,indexed=st.library_rows(manager,[folder],[str(model)])
                 self.assertEqual(set(rows[0]['need']),{'words','strength','range'})
                 raw,m=st.load_meta(sidecar)
                 st.mark_no_data(sidecar,raw,m,['words','strength'])
                 rows,indexed=st.library_rows(manager,[folder],[str(model)])
-                self.assertEqual(rows[0]['need'],['range'])
-                self.assertIn('已检查',rows[0]['status'])
+                self.assertEqual(set(rows[0]['need']),{'words','strength','range'})
+                self.assertIn('上次 AI',rows[0]['status'])
                 raw,m=st.load_meta(sidecar)
                 st.mark_no_data(sidecar,raw,m,['range'])
                 rows,indexed=st.library_rows(manager,[folder],[str(model)])
-                self.assertEqual(rows[0]['need'],[])
-                self.assertIn('未发现可补全内容',rows[0]['status'])
+                self.assertEqual(set(rows[0]['need']),{'words','strength','range'})
+                self.assertIn('重新分析',rows[0]['status'])
                 sidecar.write_text(json.dumps({'modelDescription':'A changed description.'}),encoding='utf8')
                 rows,indexed=st.library_rows(manager,[folder],[str(model)])
                 self.assertEqual(set(rows[0]['need']),{'words','strength','range'})
+
+    def test_rule_revision_invalidates_empty_cache(self):
+        with tempfile.TemporaryDirectory() as root:
+            root=Path(root).resolve()
+            sidecar=root/'sample.metadata.json'
+            sidecar.write_text(json.dumps({'modelDescription':'A style.'}),encoding='utf8')
+            raw,m=st.load_meta(sidecar)
+            with patch.object(st,'comfy_root',lambda:root):
+                st.mark_no_data(sidecar,raw,m,['words'])
+                self.assertEqual(st.no_data_fields(sidecar,raw,m),{'words'})
+                with patch.object(st.online,'MATCH_RULE_VERSION','civitai-test-revision'):
+                    self.assertEqual(st.no_data_fields(sidecar,raw,m),set())
 
 if __name__ == '__main__':
     unittest.main()

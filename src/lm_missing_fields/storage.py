@@ -34,6 +34,7 @@ def comfy_root():
 
 
 _NO_DATA_LOCK = threading.RLock()
+NO_DATA_SCHEMA_VERSION=2
 
 
 def no_data_path():
@@ -53,7 +54,8 @@ def _no_data_key(file):
 def _no_data_fingerprint(raw, m):
     text=description(m)
     return {'raw':digest(raw), 'description':digest(text.encode('utf8')),
-            'online':online.source(m) or ''}
+            'online':online.source(m) or '',
+            'rules':online.MATCH_RULE_VERSION}
 
 
 def _read_no_data():
@@ -97,7 +99,7 @@ def mark_no_data(file,raw,m,fields):
         fd,tmp=tempfile.mkstemp(dir=str(path.parent),prefix='.lm-fill-empty-',suffix='.tmp')
         try:
             with os.fdopen(fd,'w',encoding='utf8') as out:
-                json.dump({'version':1,'items':items},out,ensure_ascii=False,indent=2)
+                json.dump({'version':NO_DATA_SCHEMA_VERSION,'items':items},out,ensure_ascii=False,indent=2)
                 out.flush();os.fsync(out.fileno())
             os.replace(tmp,path)
         finally:
@@ -206,31 +208,28 @@ def library_rows(manager,roots,models):
             seen.add(key)
             txt=description(m)
             needs=missing(m,txt)
+            # The cache is an audit trail only. It must never make a model
+            # permanently ineligible for a new AI analysis after rules or
+            # provider data improve.
             confirmed=no_data_fields(file,raw,m)
-            needs=[k for k in needs if k not in confirmed]
             row['title']=str(m.get('model_name') or '')[:180]
             row['old']={k:str(v)[:40] for k,v in obj(tips(m)).items()
                         if k in ('strength_min','strength_max','strength') and v is not None}
             row['online']=online.source(m)
-            no_single=(needs==['strength'] and not row['online'] and
-                       not any((pair:=fields.read_value(l)) and pair[0]=='strength'
-                               for l in fields.snippets(txt)))
             if confirmed:
                 names={'words':'触发词','strength':'推荐强度','range':'强度范围'}
                 row['confirmed_empty']=[x for x in ('words','strength','range') if x in confirmed]
             if not needs and confirmed:
                 row['status']='已检查，未发现可补全内容：'+'、'.join(names[x] for x in row['confirmed_empty'])
             elif confirmed:
-                row['status']='已检查无结果：'+'、'.join(names[x] for x in row['confirmed_empty'])+'；其余待分析'
-            elif no_single:
-                row['status']='未发现单独推荐值'
+                row['status']='上次 AI 未找到可核对结果：'+'、'.join(names[x] for x in row['confirmed_empty'])+'；本次仍可重新分析'
             elif not needs:
                 row['status']='已有值或受保护'
             elif not txt and not row['online']:
                 row['status']='没有介绍'
             else:
                 if not txt:row['status']='仅联网可查'
-            if needs and (txt or row['online']) and not no_single:
+            if needs and (txt or row['online']):
                 row['need']=needs
                 indexed[ident]=(model,file,digest(raw))
         except Refuse as e:

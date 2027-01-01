@@ -10,9 +10,11 @@ LIMIT=8*1024*1024
 COOLDOWN={}
 CIVITAI_HOSTS={'civitai.com','www.civitai.com','civitai.red','www.civitai.red'}
 CIVITAI_URL=re.compile(r"https://(?:www\.)?civitai\.(?:com|red)(?:/[^\s<>\"']*)?",re.I)
+MATCH_RULE_VERSION='civitai-v3'
 
 def positive(n):
-    return str(n) if re.fullmatch('[1-9][0-9]{0,15}',str(n)) else ''
+    value=str(n).strip()
+    return value if re.fullmatch('[1-9][0-9]{0,15}',value) else ''
 
 
 def _walk(value,key=''):
@@ -53,10 +55,10 @@ def _civitai_ids(value):
         for i,p in enumerate(lower[:-1]):
             if p in ('model-versions','modelversion','versions'):
                 version=positive(parts[i+1]);break
-        query=parse_qs(u.query)
-        for key in ('modelVersionId','model_version_id','versionId','version_id'):
+        query={str(k).lower():v for k,v in parse_qs(u.query).items()}
+        for key in ('modelversionid','model_version_id','versionid','version_id'):
             if not version:version=positive(query.get(key,[''])[0])
-        for key in ('modelId','model_id'):
+        for key in ('modelid','model_id'):
             if not model:model=positive(query.get(key,[''])[0])
         if version or model:return version,model
     return '', ''
@@ -108,10 +110,12 @@ def refs(m):
     m=_metadata_obj(m)
     c=_metadata_obj(_field(m,'civitai'))
     cm=_metadata_obj(_field(c,'model'))
-    containers=(m,c,cm,_metadata_obj(_field(m,'metadata')),_metadata_obj(_field(m,'user_metadata')))
-    version=_first_id(containers,('modelVersionId','model_version_id','versionId','version_id','civitai_version_id'))
-    version=version or positive(_field(c,'id'))
-    model=_first_id(containers,('modelId','model_id','civitai_model_id'))
+    cv=_metadata_obj(_field(c,'modelVersion')) or _metadata_obj(_field(c,'version'))
+    top_model=_metadata_obj(_field(m,'model'))
+    containers=(m,c,cm,cv,top_model,_metadata_obj(_field(m,'metadata')),_metadata_obj(_field(m,'user_metadata')))
+    version=_first_id(containers,('modelVersionId','model_version_id','versionId','version_id','civitai_version_id','civitaiModelVersionId'))
+    version=version or positive(_field(cv,'id')) or positive(_field(c,'id'))
+    model=_first_id(containers,('modelId','model_id','civitai_model_id','civitaiModelId'))
     model=model or positive(_field(cm,'id'))
     sha='';repo='';civitai_urls=[]
     for key,value in _walk(m):
@@ -144,7 +148,7 @@ async def read(settings,url):
     if host not in ('civitai.red','huggingface.co'):raise Refuse('来源不支持')
     if COOLDOWN.get(host,0)>time.monotonic():raise Refuse('请求限流，稍后再试')
     key=settings.get('civitai_api_key' if host=='civitai.red' else 'huggingface_api_key')
-    headers={'User-Agent':'LM-Fill/1.1.5','Accept':'application/json, text/plain'}
+    headers={'User-Agent':'LM-Fill/1.2.0','Accept':'application/json, text/plain'}
     if key and str(key).strip()!='your_civitai_api_key_here':
         headers['Authorization']='Bearer '+str(key).strip()
     opts={}

@@ -42,6 +42,10 @@ class Extract(unittest.TestCase):
     def test_untrusted(self):
         self.assertFalse(review('description',{},dict(strength=.7,strength_quote='Strength: 0.7')))
         self.assertFalse(review('strength: .5',{'usage_tips':'{'}))
+    def test_ai_is_authoritative_after_success(self):
+        p,issues,_=f.review({},[('local','Strength: 0.8')],{},allow_fallback=False)
+        self.assertNotIn('strength',p)
+        self.assertIn('未找到',issues['strength'])
     def test_manual(self):
         old={'usage_tips':'{"strength":0,"clip_strength":0.22}', 'civitai':{'trainedWords':['local']}}
         new={'usage_tips':'{"strength":0.8,"clip_strength":0.9}', 'civitai':{'trainedWords':['server'],'id':7}}
@@ -66,6 +70,12 @@ class Net(unittest.IsolatedAsyncioTestCase):
         for metadata in variants:
             self.assertEqual(online.refs(metadata),expected,metadata)
             self.assertEqual(online.source(metadata),'Civitai')
+
+    def test_civitai_case_insensitive_query_and_nested_version(self):
+        self.assertEqual(online.refs({'url':'https://civitai.red/models/3088251?modelversionid=3524188'}),
+                         ('3524188','3088251','',''))
+        self.assertEqual(online.refs({'civitai':{'model':{'id':3088251},'modelVersion':{'id':3524188}}}),
+                         ('3524188','3088251','',''))
 
     async def test_civitai_page_url_uses_version_endpoint(self):
         fake=AsyncMock(side_effect=[
@@ -144,7 +154,10 @@ class Native(unittest.IsolatedAsyncioTestCase):
                 return data
         guard.wrap_auto(Fetch,'fetch')
         self.fetch=Fetch().fetch
-        self.api=bridge.Service(lambda:self.lib,AsyncMock(return_value={}))
+        self.api=bridge.Service(lambda:self.lib,AsyncMock(return_value={
+            'words':['MyStyle'], 'word_quote':'Trigger words: MyStyle',
+            'strength':.75, 'strength_quote':'Strength: 0.75 recommended.'
+        }))
     async def analyze(self):
         state=await self.api.run('list',{})
         row=state['rows'][0]

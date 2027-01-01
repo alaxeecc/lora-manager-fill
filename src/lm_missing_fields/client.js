@@ -38,7 +38,7 @@ footer{padding:15px 24px;flex-wrap:wrap;border-top:1px solid var(--line)}#msg{fl
 </style>
 <button id="launch">${icon}补全缺失项</button>
 <dialog aria-labelledby="heading">
-<header><h2 id="heading">${icon}补全缺失项 1.1.5</h2><span id="model">读取分组…</span><button id="close" class="push" aria-label="关闭">×</button></header>
+<header><h2 id="heading">${icon}补全缺失项 1.2.0</h2><span id="model">读取分组…</span><button id="close" class="push" aria-label="关闭">×</button></header>
 <div id="statusbar"><label class="choice"><input type="checkbox" id="online" checked>联网补读</label><span id="guard" role="status"></span></div>
 <div id="notice"></div>
 <div class="bar"><div class="steps"><button id="pick">1　选择模型</button><button id="review">2　核对结果</button></div>
