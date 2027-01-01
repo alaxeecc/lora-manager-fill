@@ -103,7 +103,7 @@ class Service:
                 group,key=config(manager)
                 if group!=ss['group']:
                     raise Refuse('Magpie 分组已变化，请重新扫描')
-                _,m=await asyncio.to_thread(storage.snapshot,manager,rec,roots)
+                raw,m=await asyncio.to_thread(storage.snapshot,manager,rec,roots)
                 text=description(m)
                 sources=[('本地介绍',text)] if text else []
                 state='仅用本地介绍'
@@ -114,11 +114,17 @@ class Service:
                 if not text:raise Refuse(state+' · 本地无介绍')
                 need=missing(m,text)
                 answer={}
+                ask_failed=False
                 if need:
                     try:answer=await self.ask(group,key,data_for_ai(text,need))
                     except Refuse as exc:
+                        ask_failed=True
                         state+=' · '+str(exc)+'，仅规则提取'
                 plan,issues,evidence=await asyncio.to_thread(fields.review,m,sources,answer)
+                if not ask_failed:
+                    unresolved=set(need)-set(plan)
+                    if unresolved:
+                        await asyncio.to_thread(storage.mark_no_data,rec[1],raw,m,unresolved)
                 ticket=secrets.token_urlsafe(18)
                 ss['plans'][ident]=(ticket,plan)
                 return dict(ticket=ticket,proposal=plan,issues=issues,evidence=evidence,source=state)
@@ -206,7 +212,7 @@ def mount(app,service=None):
         async def start_guard(app):
             guard.enable()
         if not app.on_startup.frozen:app.on_startup.append(start_guard)
-    tag='<script defer src="'+API+'/client.js?v=1.1.1"></script>'
+    tag='<script defer src="'+API+'/client.js?v=1.1.2"></script>'
 
     @web.middleware
     async def alaxee_lm_fill_html(request,handler):
