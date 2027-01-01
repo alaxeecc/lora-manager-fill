@@ -120,7 +120,10 @@ class Service:
                     except Refuse as exc:
                         ask_failed=True
                         state+=' · '+str(exc)+'，仅规则提取'
-                plan,issues,evidence=await asyncio.to_thread(fields.review,m,sources,answer)
+                # A successful AI response is the decision layer. Local
+                # extraction is used only when Magpie itself is unavailable.
+                plan,issues,evidence=await asyncio.to_thread(
+                    fields.review,m,sources,answer,allow_fallback=ask_failed)
                 if not ask_failed:
                     unresolved=set(need)-set(plan)
                     if unresolved:
@@ -212,7 +215,7 @@ def mount(app,service=None):
         async def start_guard(app):
             guard.enable()
         if not app.on_startup.frozen:app.on_startup.append(start_guard)
-    tag='<script defer src="'+API+'/client.js?v=1.1.5"></script>'
+    tag='<script defer src="'+API+'/client.js?v=1.2.0"></script>'
 
     @web.middleware
     async def alaxee_lm_fill_html(request,handler):

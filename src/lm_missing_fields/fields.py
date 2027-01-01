@@ -132,7 +132,9 @@ def missing(m, text):
     has_word |= any(a.get('no_trigger_words') or a.get('noTriggerWordsNeeded') or
                     a.get('trigger_words_required') is False for a in areas)
     need = []
-    if not has_word and not NO_WORD.search(text):
+    # Always let the model inspect the full description. NO_WORD is used later
+    # as a grounded safety check, never as a reason to skip the AI request.
+    if not has_word:
         need.append('words')
     if t is not None and not any(not empty(a.get(k)) for a in (*areas,t) for k in DEFAULTS):
         need.append('strength')
@@ -212,7 +214,7 @@ def proposal(m, text, answer):
         return out
     q = _proof(answer,'word_quote',text,WORD)
     ws = answer.get('words')
-    if ('words' in need and q and isinstance(ws,list) and 1 <= len(ws) <= 32
+    if ('words' in need and not NO_WORD.search(text) and q and isinstance(ws,list) and 1 <= len(ws) <= 32
             and all(_is_token(w,q) for w in ws)):
         out['words']={'value':list(dict.fromkeys(w.strip() for w in ws)), 'quote':q}
     for kind in ('strength','range'):
@@ -329,8 +331,12 @@ def snippets(text):
             piece=piece.strip()
             if 0<len(piece)<=450 and HINT.search(piece):yield piece
 
-def review(m, sources, answer):
-    """Require source evidence, with deterministic fallback for explicit numeric labels."""
+def review(m, sources, answer, allow_fallback=True):
+    """Validate an AI proposal against source evidence.
+
+    A successful AI response is authoritative. The local pattern extractor is
+    only a fallback when Magpie could not be reached.
+    """
     all_text='\n'.join(t for _,t in sources)
     needs=missing(m,all_text)
     result={}
@@ -338,6 +344,7 @@ def review(m, sources, answer):
     evidence=[]
     if NO_WORD.search(all_text):
         issues['words']='作者注明无需触发词，保持原值'
+        needs=[k for k in needs if k!='words']
     options={k:{} for k in ('words','strength','range')}
     variants=answer.get('scenarios',[])
     for label,text in sources:
@@ -351,25 +358,26 @@ def review(m, sources, answer):
         if isinstance(variants,list):
             for item in variants[:12]:
                 if isinstance(item,dict):collect(item,True)
-        for line in list(snippets(text))[:100]:
-            found=read_value(line)
-            if len(evidence)<6:evidence.append(label+' · '+line)
-            if not found:continue
-            k,values=found
-            collect({k:values if k=='range' else values[0],k+'_quote':line},proof_text=line)
-        for line in text.splitlines()[:1500]:
-            word=re.fullmatch(r'(?:trigger(?: words?| tokens?)?|activation (?:words?|tokens?)|触发词|激活词)\s*[:：]\s*(.+)',line,re.I)
-            if word and 0<len(line)<450:
-                ws=[w.strip() for w in re.split('[,，]',word[1])]
-                if all(re.fullmatch(r'[\w.-]{1,100}',w) and w.lower() not in ('optional','na','not','required','yes','false','true','可选','不需要','无须') for w in ws):
-                    collect({'words':ws,'word_quote':line},proof_text=line)
+        if allow_fallback:
+            for line in list(snippets(text))[:100]:
+                found=read_value(line)
+                if len(evidence)<6:evidence.append(label+' · '+line)
+                if not found:continue
+                k,values=found
+                collect({k:values if k=='range' else values[0],k+'_quote':line},proof_text=line)
+            for line in text.splitlines()[:1500]:
+                word=re.fullmatch(r'(?:trigger(?: words?| tokens?)?|activation (?:words?|tokens?)|触发词|激活词)\s*[:：]\s*(.+)',line,re.I)
+                if word and 0<len(line)<450:
+                    ws=[w.strip() for w in re.split('[,，]',word[1])]
+                    if all(re.fullmatch(r'[\w.-]{1,100}',w) and w.lower() not in ('optional','na','not','required','yes','false','true','可选','不需要','无须') for w in ws):
+                        collect({'words':ws,'word_quote':line},proof_text=line)
     for k in needs:
         items=list(options[k].values())
         if not items:
             if k=='words':issues[k]='没有能核对的触发词引文'
             else:
                 name='单值' if k=='strength' else '区间'
-                if any((v:=read_value(x)) and v[0]==k for _,t in sources for x in list(snippets(t))[:100]):
+                if allow_fallback and any((v:=read_value(x)) and v[0]==k for _,t in sources for x in list(snippets(t))[:100]):
                     issues[k]=name+'与已有设置冲突或超出支持范围'
                 else:issues[k]='未找到可核对的推荐'+name
             continue
