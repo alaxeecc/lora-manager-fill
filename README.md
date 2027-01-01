@@ -2,7 +2,7 @@
 
 LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI、willmiao 的 ComfyUI-Lora-Manager 和本机 Magpie。
 
-当前维护版本为 **v1.3.0**。它可以让 Magpie 中的 AI 阅读完整模型说明，判断缺失的触发词和推荐强度信息，并保护 LoRA Manager 原生功能已经保存的信息。
+当前维护版本为 **v1.3.1**。它可以让 Magpie 中的 AI 阅读完整模型说明，判断缺失的触发词和推荐强度信息，并保护 LoRA Manager 原生功能已经保存的信息。
 
 ## 项目内容
 
@@ -11,7 +11,7 @@ LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI�
 - `docs/ROADMAP.md` 后续功能规划
 - `CHANGELOG.md` 版本记录
 
-## v1.3.0 能做什么
+## v1.3.1 能做什么
 
 - 通过 Magpie 调用已配置的 OpenAI 兼容分组
 - 可选联网读取 Civitai 和 Hugging Face 的公开说明
@@ -28,12 +28,13 @@ LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI�
 - Civitai 关联识别支持页面 URL、API URL、嵌套元数据、大小写不同的字段和说明文字中的链接，优先校验版本 ID 与模型 ID，不再只依赖单一字段名
 - 兼容常见 LoRA Manager 缓存结构和 OpenAI 兼容网关的分块文本响应，联网补读安全跟随受控的 Hugging Face CDN 跳转
 - AI 返回无结果时显示可核对的原文证据，常见 `Trained words` 和 `Activation tokens` 标签可识别，避免把明确的“无触发词限制”误判为“无需触发词”
+- “无触发词限制”和 “No trigger restrictions” 不会被误判为无需触发词
 - 通过 `Install.cmd`、`Update.cmd` 和 `Uninstall.cmd` 管理
 
 ## 安装
 
 1. 完全退出 ComfyUI。
-2. 解压 `releases/LoRA-Manager-Magpie-Fill-v1.3.0.zip`。
+2. 解压 `releases/LoRA-Manager-Magpie-Fill-v1.3.1.zip`。
 3. 双击压缩包中的 `Update.cmd`。也可以把 `src/` 内容作为完整安装包使用。
 4. 启动 Magpie 和 ComfyUI，在 LoRA Manager 中刷新页面。
 

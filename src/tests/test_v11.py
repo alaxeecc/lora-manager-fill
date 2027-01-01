@@ -57,6 +57,8 @@ class Extract(unittest.TestCase):
 
     def test_no_trigger_limit_is_not_treated_as_no_trigger(self):
         self.assertFalse(f.NO_WORD.search('没有触发词限制，作者允许自行设置'))
+        self.assertFalse(f.NO_WORD.search('无触发词限制，作者允许自行设置'))
+        self.assertFalse(f.NO_WORD.search('No trigger restrictions, use any token'))
         self.assertTrue(f.NO_WORD.search('没有专用触发词'))
     def test_civitai_recommendation_wording(self):
         text='推荐权重 0.5–1.0，建议从 0.8 开始。无需专用触发词。 Recommended weight 0.5–1.0. Start at 0.8. No trigger word required.'
