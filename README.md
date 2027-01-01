@@ -1,0 +1,38 @@
+# LoRA Manager Magpie Fill
+
+LoRA Manager 的缺失元数据补全扩展，面向 Windows 便携版 ComfyUI、willmiao 的 ComfyUI-Lora-Manager 和本机 Magpie。
+
+当前首个维护版本为 **v1.1.1**。它可以分析已有模型，补全缺失的触发词、推荐强度范围和相关说明，并尽量保护 LoRA Manager 原生功能已经保存的信息。
+
+## 项目内容
+
+- `src/` 可安装源码与双击脚本
+- `releases/` 可直接分发的版本压缩包
+- `docs/ROADMAP.md` 后续功能规划
+- `CHANGELOG.md` 版本记录
+
+## v1.1.1 能做什么
+
+- 通过 Magpie 调用已配置的 OpenAI 兼容分组
+- 可选联网读取 Civitai 和 Hugging Face 的公开说明
+- 仅填写缺失的触发词、推荐强度、最小强度和最大强度
+- 保留已有的介绍、备注、触发词和非空使用建议
+- 原生获取、批量获取和原生 AI 增强写入时进行保护
+- 写入前备份，并支持撤销上次写入
+- 通过 `Install.cmd`、`Update.cmd` 和 `Uninstall.cmd` 管理
+
+## 安装
+
+1. 完全退出 ComfyUI。
+2. 解压 `releases/LoRA-Manager-Magpie-Fill-v1.1.1.zip`。
+3. 双击压缩包中的 `Update.cmd`。也可以把 `src/` 内容作为完整安装包使用。
+4. 启动 Magpie 和 ComfyUI，在 LoRA Manager 中刷新页面。
+
+完整的使用说明请查看 [`src/README.md`](src/README.md)。
+
+## 维护原则
+
+- 已有信息默认优先，不覆盖用户已确认的内容。
+- 所有写入都尽量保持可回退。
+- 新功能先做预览和核对，再写入文件。
+- 不把 API 密钥、模型权重、用户目录或个人元数据提交到仓库。
