@@ -1,6 +1,6 @@
 """Read only provider-owned, version-bound descriptions. No arbitrary URL fetches."""
 import re, json, asyncio, time
-from urllib.parse import urlsplit,parse_qs
+from urllib.parse import urlsplit,parse_qs,urljoin
 import aiohttp
 from .fields import obj, clean, Refuse
 
@@ -11,6 +11,16 @@ COOLDOWN={}
 CIVITAI_HOSTS={'civitai.com','www.civitai.com','civitai.red','www.civitai.red'}
 CIVITAI_URL=re.compile(r"https://(?:www\.)?civitai\.(?:com|red)(?:/[^\s<>\"']*)?",re.I)
 MATCH_RULE_VERSION='civitai-v3'
+HF_HOSTS={'huggingface.co','www.huggingface.co','hf.co','www.hf.co'}
+
+
+def _trusted_host(host, initial=False):
+    host=(host or '').lower().rstrip('.')
+    if host in CIVITAI_HOSTS or host in HF_HOSTS:
+        return True
+    # Hugging Face may redirect large README/raw responses to its signed CDN.
+    # Keep this suffix check strict and never accept an arbitrary redirect host.
+    return host.endswith('.huggingface.co') or host.endswith('.hf.co') or host.endswith('.xethub.hf.co')
 
 def positive(n):
     value=str(n).strip()
@@ -148,7 +158,7 @@ async def read(settings,url):
     if host not in ('civitai.red','huggingface.co'):raise Refuse('来源不支持')
     if COOLDOWN.get(host,0)>time.monotonic():raise Refuse('请求限流，稍后再试')
     key=settings.get('civitai_api_key' if host=='civitai.red' else 'huggingface_api_key')
-    headers={'User-Agent':'LM-Fill/1.2.1','Accept':'application/json, text/plain'}
+    headers={'User-Agent':'LM-Fill/1.3.0','Accept':'application/json, text/plain'}
     if key and str(key).strip()!='your_civitai_api_key_here':
         headers['Authorization']='Bearer '+str(key).strip()
     opts={}
@@ -169,18 +179,34 @@ async def read(settings,url):
             opts['connector']=ProxyConnector(proxy_type=getattr(ProxyType,kind.upper()),host=proxy,port=int(port),username=user or None,password=pw or None)
         else:raise Refuse('代理类型不支持')
     async with aiohttp.ClientSession(trust_env=False,timeout=aiohttp.ClientTimeout(total=24,connect=9),connector=opts.pop('connector',None)) as client:
-        async with client.get(url,headers=headers,allow_redirects=False,**opts) as r:
-            if r.status==429:
-                retry=r.headers.get('Retry-After','60')
-                COOLDOWN[host]=time.monotonic()+(max(30,int(retry)) if retry.isdigit() else 60)
-            if r.status!=200:
-                raise Refuse('HTTP '+str(r.status)+('，请检查对应站点的令牌或权限' if r.status in (401,403) else ''))
-            if 'html' in r.content_type:raise Refuse('站点返回登录页或验证页')
-            buf=bytearray()
-            async for piece in r.content.iter_chunked(65536):
-                buf.extend(piece)
-                if len(buf)>LIMIT:raise Refuse('说明响应过大')
-            return buf.decode('utf-8-sig')
+        current=url
+        for hop in range(4):
+            current_host=urlsplit(current).hostname
+            if not _trusted_host(current_host):raise Refuse('来源重定向到不受支持的站点')
+            # Never forward a site token to a different host, including a
+            # signed Hugging Face CDN URL.
+            request_headers=headers if hop==0 or current_host==host else {
+                k:v for k,v in headers.items() if k.lower()!='authorization'}
+            async with client.get(current,headers=request_headers,allow_redirects=False,**opts) as r:
+                if r.status in (301,302,303,307,308):
+                    target=urljoin(current,r.headers.get('Location',''))
+                    target_host=urlsplit(target).hostname
+                    if not target or not _trusted_host(target_host):
+                        raise Refuse('来源重定向到不受支持的站点')
+                    current=target
+                    continue
+                if r.status==429:
+                    retry=r.headers.get('Retry-After','60')
+                    COOLDOWN[host]=time.monotonic()+(max(30,int(retry)) if retry.isdigit() else 60)
+                if r.status!=200:
+                    raise Refuse('HTTP '+str(r.status)+('，请检查对应站点的令牌或权限' if r.status in (401,403) else ''))
+                if 'html' in (r.content_type or ''):raise Refuse('站点返回登录页或验证页')
+                buf=bytearray()
+                async for piece in r.content.iter_chunked(65536):
+                    buf.extend(piece)
+                    if len(buf)>LIMIT:raise Refuse('说明响应过大')
+                return buf.decode('utf-8-sig')
+        raise Refuse('来源重定向次数过多')
 
 async def supplement(settings,m,fetch=read):
     v,mid,sha,hf=refs(m)

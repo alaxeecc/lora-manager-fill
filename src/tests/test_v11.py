@@ -43,9 +43,21 @@ class Extract(unittest.TestCase):
         self.assertFalse(review('description',{},dict(strength=.7,strength_quote='Strength: 0.7')))
         self.assertFalse(review('strength: .5',{'usage_tips':'{'}))
     def test_ai_is_authoritative_after_success(self):
-        p,issues,_=f.review({},[('local','Strength: 0.8')],{},allow_fallback=False)
+        p,issues,evidence=f.review({},[('local','Strength: 0.8')],{},allow_fallback=False)
         self.assertNotIn('strength',p)
         self.assertIn('未找到',issues['strength'])
+        self.assertEqual(evidence,['local · Strength: 0.8'])
+
+    def test_trained_words_label_is_recognized(self):
+        for label in ('Trained words', 'TrainedWords', 'Activation tokens'):
+            text=f'{label}: my_style_token'
+            answer={'words':['my_style_token'],'word_quote':text}
+            plan,_,_=f.review({},[('local',text)],answer,allow_fallback=False)
+            self.assertEqual(plan['words']['value'],['my_style_token'],label)
+
+    def test_no_trigger_limit_is_not_treated_as_no_trigger(self):
+        self.assertFalse(f.NO_WORD.search('没有触发词限制，作者允许自行设置'))
+        self.assertTrue(f.NO_WORD.search('没有专用触发词'))
     def test_civitai_recommendation_wording(self):
         text='推荐权重 0.5–1.0，建议从 0.8 开始。无需专用触发词。 Recommended weight 0.5–1.0. Start at 0.8. No trigger word required.'
         answer={'strength':.8,'strength_quote':'推荐权重 0.5–1.0，建议从 0.8 开始',
@@ -127,6 +139,13 @@ class Net(unittest.IsolatedAsyncioTestCase):
         sources,msg=await online.supplement({},dict(civitai={'id':7}),AsyncMock(side_effect=asyncio.TimeoutError()))
         self.assertFalse(sources)
         self.assertIn('超时',msg)
+
+    async def test_safe_redirect_hosts(self):
+        self.assertTrue(online._trusted_host('huggingface.co'))
+        self.assertTrue(online._trusted_host('cdn-lfs.huggingface.co'))
+        self.assertTrue(online._trusted_host('cas-bridge.xethub.hf.co'))
+        self.assertFalse(online._trusted_host('huggingface.co.evil.example'))
+        self.assertFalse(online._trusted_host('example.com'))
 
 class Native(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

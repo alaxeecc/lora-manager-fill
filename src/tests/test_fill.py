@@ -229,6 +229,11 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(f.Refuse): b.config(self.lib)
         self.assertFalse(self.calls)
 
+    def test_gateway_block_content_is_supported(self):
+        self.assertEqual(b.message_text([{'type':'text','text':'{"words":['},
+                                         {'type':'text','text':'"MJAR_Style"]}'}]),
+                         '{"words":["MJAR_Style"]}')
+
 
 if __name__=='__main__':unittest.main()
 

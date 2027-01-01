@@ -45,6 +45,44 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await lm.refresh(sc,paths[0]))
                 sc.update_single_model_cache.assert_awaited_once_with(str(model),str(model),payload)
 
+    async def test_library_accepts_common_cache_path_shapes(self):
+        with tempfile.TemporaryDirectory() as root:
+            root=Path(root).resolve()
+            folder=root/'lora'; folder.mkdir()
+            model=folder/'sample.safetensors'; model.write_bytes(b'dummy')
+            sidecar=model.with_suffix('.metadata.json')
+            sidecar.write_text('{"modelDescription":"Trigger word: Demo"}',encoding='utf8')
+            for key in ('file_path','filepath','filePath','model_path','path'):
+                entry={key:str(model)}
+                scanner=SimpleNamespace(get_model_roots=lambda:[folder],
+                    get_cached_data=AsyncMock(return_value=SimpleNamespace(raw_data=[entry])))
+                registry=SimpleNamespace(get_lora_scanner=AsyncMock(return_value=scanner))
+                mod=SimpleNamespace(LoraManager=object,ServiceRegistry=registry)
+                modules={'fake.py.lora_manager':mod,
+                    'fake.py.services.settings_manager':SimpleNamespace(get_settings_manager=lambda:{}),
+                    'fake.py.utils.metadata_manager':SimpleNamespace(get_metadata_path=lambda _:str(sidecar)),
+                    'fake.py.utils.sidecar_paths':SimpleNamespace(get_metadata_path=lambda _:str(sidecar))}
+                with patch.dict(sys.modules,modules):
+                    lm=st.Manager()
+                    _,_,paths=await lm.library()
+                self.assertEqual(paths,[str(model)],key)
+
+    async def test_library_accepts_path_keyed_cache(self):
+        with tempfile.TemporaryDirectory() as root:
+            root=Path(root).resolve(); folder=root/'lora'; folder.mkdir()
+            model=folder/'sample.safetensors'; model.write_bytes(b'dummy')
+            scanner=SimpleNamespace(get_model_roots=lambda:[folder],
+                get_cached_data=AsyncMock(return_value={str(model):{'name':'sample'}}))
+            registry=SimpleNamespace(get_lora_scanner=AsyncMock(return_value=scanner))
+            mod=SimpleNamespace(LoraManager=object,ServiceRegistry=registry)
+            modules={'fake.py.lora_manager':mod,
+                'fake.py.services.settings_manager':SimpleNamespace(get_settings_manager=lambda:{}),
+                'fake.py.utils.metadata_manager':SimpleNamespace(),
+                'fake.py.utils.sidecar_paths':SimpleNamespace()}
+            with patch.dict(sys.modules,modules):
+                lm=st.Manager(); _,_,paths=await lm.library()
+            self.assertEqual(paths,[str(model)])
+
     def test_negative_control(self):
         for text in ('无需触发词', 'No trigger words needed', 'Trigger word: None'):
             self.assertIn('words',f.missing({},text))

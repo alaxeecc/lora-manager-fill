@@ -38,7 +38,7 @@ footer{padding:15px 24px;flex-wrap:wrap;border-top:1px solid var(--line)}#msg{fl
 </style>
 <button id="launch">${icon}补全缺失项</button>
 <dialog aria-labelledby="heading">
-<header><h2 id="heading">${icon}补全缺失项 1.2.1</h2><span id="model">读取分组…</span><button id="close" class="push" aria-label="关闭">×</button></header>
+<header><h2 id="heading">${icon}补全缺失项 1.3.0</h2><span id="model">读取分组…</span><button id="close" class="push" aria-label="关闭">×</button></header>
 <div id="statusbar"><label class="choice"><input type="checkbox" id="online" checked>联网补读</label><span id="guard" role="status"></span></div>
 <div id="notice"></div>
 <div class="bar"><div class="steps"><button id="pick">1　选择模型</button><button id="review">2　核对结果</button></div>
@@ -103,7 +103,7 @@ function line(r){
      return `<label class="choice">${check}<span><b>${label}　${esc(p.value.join(k==='words'?' · ':' – '))}</b><small>${esc(p.source)}　${esc(p.quote)}</small>${info?'<small class="err">'+info+'</small>':''}</span></label>${choices}`;
    }
    mid=r.err?`<span class="err">${esc(r.err)}</span>`:field('words')+`<small>${esc(r.source)}</small>`;
-   if(r.evidence?.length)mid+=`<details><summary>查看强度原文</summary>${r.evidence.map(x=>'<small>${esc(x)}</small>').join('')}</details>`;
+   if(r.evidence?.length)mid+=`<details><summary>查看强度原文</summary>${r.evidence.map(x=>`<small>${esc(x)}</small>`).join('')}</details>`;
    end=r.err?'':field('strength')+field('range');
    if(!r.err&&r.plan.range&&!r.plan.strength&&!r.old?.strength)
      end+=`<small class="muted">仅补充范围，初始强度仍由 LoRA Manager 的默认值决定</small>`;
