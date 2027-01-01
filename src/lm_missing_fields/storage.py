@@ -6,6 +6,7 @@ import os
 import secrets
 import sys
 import tempfile
+import threading
 from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,88 @@ def digest(data):
 
 def backup_root():
     return Path(os.environ.get('LOCALAPPDATA') or Path.home()/'.local'/'share')/'Alaxee'/'LM-Fill'/'Backups'
+
+
+def comfy_root():
+    """Locate the portable ComfyUI root that contains this custom node."""
+    configured=os.environ.get('COMFY_HOME')
+    if configured:
+        root=Path(configured).expanduser()
+        if (root/'main.py').is_file() and (root/'custom_nodes').is_dir():
+            return root.resolve()
+    # .../ComfyUI/custom_nodes/lm_missing_fields/storage.py
+    return Path(__file__).resolve().parents[2]
+
+
+_NO_DATA_LOCK = threading.RLock()
+
+
+def no_data_path():
+    """Extension-owned cache for fields that were checked and had no evidence.
+
+    The cache deliberately stores hashes instead of model paths or descriptions.
+    A metadata edit, a changed local description, or a changed online identifier
+    invalidates the entry automatically.
+    """
+    return comfy_root()/'user'/'LM-Fill'/'confirmed_empty.json'
+
+
+def _no_data_key(file):
+    return digest(str(Path(file).resolve()).encode('utf8'))[:64]
+
+
+def _no_data_fingerprint(raw, m):
+    text=description(m)
+    return {'raw':digest(raw), 'description':digest(text.encode('utf8')),
+            'online':online.source(m) or ''}
+
+
+def _read_no_data():
+    path=no_data_path()
+    try:
+        if not path.is_file() or path.stat().st_size>4*1024**2:
+            return {}
+        value=json.loads(path.read_text('utf8'))
+        items=value.get('items') if isinstance(value,dict) else None
+        return items if isinstance(items,dict) else {}
+    except (OSError,ValueError,TypeError,RecursionError):
+        return {}
+
+
+def no_data_fields(file,raw,m):
+    """Return fields previously confirmed empty for this exact metadata state."""
+    with _NO_DATA_LOCK:
+        item=_read_no_data().get(_no_data_key(file))
+    if not isinstance(item,dict) or item.get('fingerprint')!=_no_data_fingerprint(raw,m):
+        return set()
+    fields=item.get('fields')
+    return {x for x in fields if x in ('words','strength','range')} if isinstance(fields,list) else set()
+
+
+def mark_no_data(file,raw,m,fields):
+    """Remember only fields with no validated proposal after a completed analysis."""
+    fields={x for x in fields if x in ('words','strength','range')}
+    if not fields:
+        return
+    path=no_data_path()
+    with _NO_DATA_LOCK:
+        items=_read_no_data()
+        key=_no_data_key(file)
+        fingerprint=_no_data_fingerprint(raw,m)
+        old=items.get(key)
+        if isinstance(old,dict) and old.get('fingerprint')==fingerprint:
+            fields |= set(old.get('fields') or ())
+        items[key]={'fingerprint':fingerprint,'fields':sorted(fields),
+                    'checked_at':datetime.now().isoformat(timespec='seconds')}
+        path.parent.mkdir(parents=True,exist_ok=True)
+        fd,tmp=tempfile.mkstemp(dir=str(path.parent),prefix='.lm-fill-empty-',suffix='.tmp')
+        try:
+            with os.fdopen(fd,'w',encoding='utf8') as out:
+                json.dump({'version':1,'items':items},out,ensure_ascii=False,indent=2)
+                out.flush();os.fsync(out.fileno())
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
 
 
 def create_batch():
@@ -123,19 +206,32 @@ def library_rows(manager,roots,models):
             seen.add(key)
             txt=description(m)
             needs=missing(m,txt)
+            confirmed=no_data_fields(file,raw,m)
+            needs=[k for k in needs if k not in confirmed]
             row['title']=str(m.get('model_name') or '')[:180]
             row['old']={k:str(v)[:40] for k,v in obj(tips(m)).items()
                         if k in ('strength_min','strength_max','strength') and v is not None}
             row['online']=online.source(m)
-            if needs==['strength'] and not row['online'] and not any((pair:=fields.read_value(l)) and pair[0]=='strength' for l in fields.snippets(txt)):
+            no_single=(needs==['strength'] and not row['online'] and
+                       not any((pair:=fields.read_value(l)) and pair[0]=='strength'
+                               for l in fields.snippets(txt)))
+            if confirmed:
+                names={'words':'触发词','strength':'推荐强度','range':'强度范围'}
+                row['confirmed_empty']=[x for x in ('words','strength','range') if x in confirmed]
+            if not needs and confirmed:
+                row['status']='已检查，未发现可补全内容：'+'、'.join(names[x] for x in row['confirmed_empty'])
+            elif confirmed:
+                row['status']='已检查无结果：'+'、'.join(names[x] for x in row['confirmed_empty'])+'；其余待分析'
+            elif no_single:
                 row['status']='未发现单独推荐值'
             elif not needs:
                 row['status']='已有值或受保护'
             elif not txt and not row['online']:
                 row['status']='没有介绍'
             else:
-                row['need']=needs
                 if not txt:row['status']='仅联网可查'
+            if needs and (txt or row['online']) and not no_single:
+                row['need']=needs
                 indexed[ident]=(model,file,digest(raw))
         except Refuse as e:
             row['status']=str(e)

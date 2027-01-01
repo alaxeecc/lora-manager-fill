@@ -15,7 +15,7 @@ shadow.innerHTML=`
 button{cursor:pointer;font-weight:550;white-space:nowrap}button:disabled{opacity:.48;cursor:default}button:hover:not(:disabled){filter:brightness(.94)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #33b1a1;outline-offset:2px}
 input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;accent-color:#0b806e;cursor:pointer}
 #launch,.main{display:inline-flex;align-items:center;gap:8px;color:white;background:#096d60;border-color:transparent}
-#launch{position:fixed;z-index:2147483000;right:22px;bottom:70px;padding:10px 17px;border-radius:24px;box-shadow:0 4px 18px #0f302d33}
+#launch{position:fixed;z-index:2147483000;right:98px;bottom:22px;padding:10px 17px;border-radius:24px;box-shadow:0 4px 18px #0f302d33}
 dialog{color:var(--c);font:inherit;width:min(1050px,96vw);height:min(780px,93vh);max-width:96vw;max-height:94vh;background:var(--bg);padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 85px #08162455}
 dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#09192680;backdrop-filter:blur(3px)}
 header,footer,.bar,.steps,.top,.choice,.pag{display:flex;align-items:center;gap:10px}
@@ -32,13 +32,13 @@ small,#notice,.muted{font-size:13px;color:var(--muted)}#notice{padding:0 24px 14
 .pag{border-top:1px solid var(--line);padding:8px 24px;font-size:13px}.pag button{padding:5px 10px}
 footer{padding:15px 24px;flex-wrap:wrap;border-top:1px solid var(--line)}#msg{flex:1;min-width:160px;font-size:13px;overflow-wrap:anywhere}progress{width:100%;height:5px;accent-color:var(--acc);display:block}
 [hidden]{display:none!important}
-@media(max-width:730px){header,.bar,.pag,footer,.row{padding:11px 14px}.row{grid-template-columns:1fr;gap:7px}#notice{padding:0 14px 10px}.steps{width:100%}h2{font-size:17px}#model{max-width:37%}#msg{flex-basis:100%}.pag{flex-wrap:wrap}dialog{height:94vh}}
+@media(max-width:730px){header,.bar,.pag,footer,.row{padding:11px 14px}.row{grid-template-columns:1fr;gap:7px}#notice{padding:0 14px 10px}.steps{width:100%}h2{font-size:17px}#model{max-width:37%}#msg{flex-basis:100%}.pag{flex-wrap:wrap}dialog{height:94vh}#launch{right:16px;bottom:84px}}
 #statusbar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:0 24px 9px;font-size:13px;color:var(--good)}
 .row select{width:100%;font-size:12px;padding:5px;margin:5px 0}.row details{font-size:12px;overflow-wrap:anywhere;margin-top:6px;color:var(--muted)}summary{cursor:pointer}.row .choice+.choice{margin-top:8px}
 </style>
 <button id="launch">${icon}补全缺失项</button>
 <dialog aria-labelledby="heading">
-<header><h2 id="heading">${icon}补全缺失项 1.1.1</h2><span id="model">读取分组…</span><button id="close" class="push" aria-label="关闭">×</button></header>
+<header><h2 id="heading">${icon}补全缺失项 1.1.3</h2><span id="model">读取分组…</span><button id="close" class="push" aria-label="关闭">×</button></header>
 <div id="statusbar"><label class="choice"><input type="checkbox" id="online" checked>联网补读</label><span id="guard" role="status"></span></div>
 <div id="notice"></div>
 <div class="bar"><div class="steps"><button id="pick">1　选择模型</button><button id="review">2　核对结果</button></div>
@@ -105,6 +105,8 @@ function line(r){
    mid=r.err?`<span class="err">${esc(r.err)}</span>`:field('words')+`<small>${esc(r.source)}</small>`;
    if(r.evidence?.length)mid+=`<details><summary>查看强度原文</summary>${r.evidence.map(x=>'<small>${esc(x)}</small>').join('')}</details>`;
    end=r.err?'':field('strength')+field('range');
+   if(!r.err&&r.plan.range&&!r.plan.strength&&!r.old?.strength)
+     end+=`<small class="muted">仅补充范围，初始强度仍由 LoRA Manager 的默认值决定</small>`;
    if(r.done) end+=`<div class="ok">${esc(r.done)}</div>`;
    if(r.saveErr) end+=`<div class="err">${esc(r.saveErr)}</div>`;
  }
