@@ -22,6 +22,17 @@ def backup_root():
     return Path(os.environ.get('LOCALAPPDATA') or Path.home()/'.local'/'share')/'Alaxee'/'LM-Fill'/'Backups'
 
 
+def comfy_root():
+    """Locate the portable ComfyUI root that contains this custom node."""
+    configured=os.environ.get('COMFY_HOME')
+    if configured:
+        root=Path(configured).expanduser()
+        if (root/'main.py').is_file() and (root/'custom_nodes').is_dir():
+            return root.resolve()
+    # .../ComfyUI/custom_nodes/lm_missing_fields/storage.py
+    return Path(__file__).resolve().parents[2]
+
+
 _NO_DATA_LOCK = threading.RLock()
 
 
@@ -32,7 +43,7 @@ def no_data_path():
     A metadata edit, a changed local description, or a changed online identifier
     invalidates the entry automatically.
     """
-    return backup_root().parent/'confirmed_empty.json'
+    return comfy_root()/'user'/'LM-Fill'/'confirmed_empty.json'
 
 
 def _no_data_key(file):
